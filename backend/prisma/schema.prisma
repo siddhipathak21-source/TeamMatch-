@@ -1,0 +1,220 @@
+// Local development uses SQLite. For PostgreSQL deployment, change provider to "postgresql"
+// and point DATABASE_URL to your Postgres connection string.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  passwordHash  String
+  role          String    @default("student") // "student" | "recruiter" | "reviewer" | "admin"
+  emailVerified Boolean   @default(false)
+  verifyToken   String?
+  resetToken    String?
+  resetExpires  DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  profile            StudentProfile?
+  ownedProjects      Project[]            @relation("ProjectOwner")
+  applications       ProjectApplication[]
+  matchingWeights    MatchingWeights?
+  ownedTeamMembers   TeamMember[]         @relation("TeamOwner")
+  tasks              Task[]
+  receivedInvites    Invitation[]         @relation("InviteRecipient")
+  sentInvites        Invitation[]         @relation("InviteSender")
+  evidences          SkillEvidence[]
+  jobListings        JobListing[]
+  mentorshipRequests MentorshipRequest[]
+  auditLogs          AuditLog[]
+}
+
+model StudentProfile {
+  id               String   @id @default(cuid())
+  userId           String   @unique
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  studentCode      String?  @unique // User's College / Student ID stored in SQL
+  name             String
+  dept             String   @default("Computer Engineering")
+  graduationYear   Int      @default(2027)
+  cgpa             Float    @default(8.0) // Institution-sourced; read-only for students
+  roles            String   @default("Backend, ML")
+  availability     String   @default("10 hrs/week")
+  consent          Boolean  @default(false) // Explicit recruiter visibility consent
+  // JSON array of 6 factor scores [skillFit, interest, availability, commitment, experience, learningGoals]
+  factorScoresJson String   @default("[80,75,75,80,70,75]")
+  updatedAt        DateTime @updatedAt
+
+  skills        StudentSkill[]
+  inTeams       TeamMember[]   @relation("TeamCandidate")
+  jobShortlists JobShortlist[]
+}
+
+model StudentSkill {
+  id        String         @id @default(cuid())
+  studentId String
+  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  name      String
+  tier      String         @default("self") // "self" | "evidence" | "verified"
+  createdAt DateTime       @default(now())
+
+  @@unique([studentId, name])
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  ownerId     String
+  owner       User     @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  ownerName   String
+  title       String
+  category    String   @default("General")
+  description String   @default("")
+  rolesJson   String   @default("[]") // JSON string array
+  skillsJson  String   @default("[]") // JSON string array
+  createdAt   DateTime @default(now())
+
+  applications ProjectApplication[]
+  tasks        Task[]
+  invitations  Invitation[]
+}
+
+model ProjectApplication {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  applicantId String
+  applicant   User     @relation(fields: [applicantId], references: [id], onDelete: Cascade)
+  status      String   @default("pending") // "pending" | "accepted" | "rejected"
+  createdAt   DateTime @default(now())
+
+  @@unique([projectId, applicantId])
+}
+
+model MatchingWeights {
+  id          String   @id @default(cuid())
+  userId      String   @unique
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  weightsJson String   @default("[35,20,15,15,10,5]")
+  updatedAt   DateTime @updatedAt
+}
+
+model TeamMember {
+  id              String         @id @default(cuid())
+  ownerId         String
+  owner           User           @relation("TeamOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  memberProfileId String
+  memberProfile   StudentProfile @relation("TeamCandidate", fields: [memberProfileId], references: [id], onDelete: Cascade)
+  createdAt       DateTime       @default(now())
+
+  @@unique([ownerId, memberProfileId])
+}
+
+model Task {
+  id        String   @id @default(cuid())
+  ownerId   String
+  owner     User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  title     String
+  status    Int      @default(0) // 0: To do, 1: In progress, 2: Done
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Invitation {
+  id          String   @id @default(cuid())
+  fromName    String
+  fromUserId  String?
+  fromUser    User?    @relation("InviteSender", fields: [fromUserId], references: [id], onDelete: SetNull)
+  toUserId    String
+  toUser      User     @relation("InviteRecipient", fields: [toUserId], references: [id], onDelete: Cascade)
+  projectName String
+  projectId   String?
+  project     Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  done        Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model SkillEvidence {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillName    String   @default("")
+  artifact     String
+  kind         String   // "GitHub repository" | "Project evidence" | "Practical assessment"
+  stage        Int      @default(1) // 0..4 (Self-declared .. Human confirmed)
+  feedback     String   @default("Awaiting reviewer")
+  reviewerName String?
+  anomalyFlag  Boolean  @default(false) // Advisory signal for human reviewer, never a verdict
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model JobListing {
+  id          String   @id @default(cuid())
+  recruiterId String
+  recruiter   User     @relation(fields: [recruiterId], references: [id], onDelete: Cascade)
+  title       String
+  skillsJson  String   @default("[]")
+  minCgpa     Float    @default(7.0)
+  createdAt   DateTime @default(now())
+
+  shortlists JobShortlist[]
+}
+
+model JobShortlist {
+  id        String         @id @default(cuid())
+  jobId     String
+  job       JobListing     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  studentId String
+  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  createdAt DateTime       @default(now())
+
+  @@unique([jobId, studentId])
+}
+
+model Mentor {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  expertise String
+  createdAt DateTime @default(now())
+
+  requests MentorshipRequest[]
+}
+
+model MentorshipRequest {
+  id        String   @id @default(cuid())
+  mentorId  String
+  mentor    Mentor   @relation(fields: [mentorId], references: [id], onDelete: Cascade)
+  studentId String
+  student   User     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  status    String   @default("pending")
+  createdAt DateTime @default(now())
+
+  @@unique([mentorId, studentId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  message   String
+  createdAt DateTime @default(now())
+}
+
+model SecurityEvent {
+  id         String   @id @default(cuid())
+  eventType  String   // "failed_login" | "unauthorized_access" | "forbidden_role_attempt" | "rate_limit_exceeded" | "admin_role_change" | "verification_reviewed"
+  actorId    String?
+  actorEmail String?
+  ip         String   @default("")
+  path       String   @default("")
+  details    String   @default("")
+  createdAt  DateTime @default(now())
+}

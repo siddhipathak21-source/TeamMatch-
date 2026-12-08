@@ -1,0 +1,61 @@
+{
+  "version": "1.0.0",
+  "ports": {
+    "frontend": 3000,
+    "backend": 4000
+  },
+  "defaults": {
+    "apiBaseUrl": "http://localhost:4000",
+    "frontendOrigin": "http://localhost:3000,http://127.0.0.1:3000",
+    "sessionCookieName": "tm_token"
+  },
+  "routes": {
+    "health": "/api/health",
+    "auth": {
+      "signup": "/api/auth/signup",
+      "login": "/api/auth/login",
+      "demoLogin": "/api/auth/demo-login",
+      "logout": "/api/auth/logout",
+      "me": "/api/auth/me",
+      "verifyEmail": "/api/auth/verify-email",
+      "requestPasswordReset": "/api/auth/request-password-reset",
+      "resetPassword": "/api/auth/reset-password"
+    },
+    "profile": {
+      "base": "/api/profile",
+      "skills": "/api/profile/skills",
+      "consent": "/api/profile/consent"
+    },
+    "projects": {
+      "base": "/api/projects",
+      "analyze": "/api/projects/analyze"
+    },
+    "matches": {
+      "base": "/api/matches",
+      "weights": "/api/matches/weights",
+      "team": "/api/matches/team",
+      "invite": "/api/matches/invite"
+    },
+    "workspace": {
+      "base": "/api/workspace",
+      "tasks": "/api/workspace/tasks",
+      "invitations": "/api/workspace/invitations"
+    },
+    "verification": {
+      "base": "/api/verification"
+    },
+    "placement": {
+      "opportunities": "/api/placement/opportunities",
+      "hub": "/api/placement/hub",
+      "jobs": "/api/placement/jobs"
+    },
+    "portfolio": {
+      "base": "/api/portfolio",
+      "mentors": "/api/mentors"
+    },
+    "admin": {
+      "securityEvents": "/api/admin/security-events",
+      "users": "/api/admin/users"
+    }
+  }
+}
